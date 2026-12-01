@@ -1,15 +1,34 @@
-import { Bot, CalendarDays, Cpu, FlaskConical, Gamepad2, Grid3x3, Layers, Loader2, Play, Zap } from 'lucide-react';
+import {
+  Bot,
+  CalendarDays,
+  Cpu,
+  FlaskConical,
+  Gamepad2,
+  Grid3x3,
+  Layers,
+  Loader2,
+  Lock,
+  LogOut,
+  Play,
+  RotateCcw,
+  Save,
+  UserRound,
+  Zap,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { fetchDailySeed } from '../../services/apiClient';
 import {
   DEFAULT_SOLVER_STRATEGY,
+  type ActiveGame,
   type DailySeedResponse,
   type Difficulty,
   type GameMode,
+  type Progress,
   type SolverStrategyType,
 } from '../../types/game';
-import { AppHeader, navLinkClass } from '../layout/AppHeader';
+import { emptyProgress, isUnlocked, lockReason } from '../../utils/progression';
 import { Doodles } from '../layout/Doodles';
+import { TopNav, navItemClass } from '../layout/TopNav';
 import { BenchmarkLab } from './BenchmarkLab';
 import { LeaderboardTable } from './LeaderboardTable';
 
@@ -25,6 +44,15 @@ interface DashboardProps {
   onStart: (setup: GameSetup) => void;
   isStarting: boolean;
   errorMessage: string | null;
+  /** Controlled tab; when omitted the dashboard keeps its own tab state. */
+  tab?: DashboardTab;
+  onTabChange?: (tab: DashboardTab) => void;
+  username?: string | null;
+  progress?: Progress;
+  activeGame?: ActiveGame | null;
+  onContinue?: () => void;
+  onDiscardActiveGame?: () => void;
+  onLogout?: () => void;
 }
 
 type BadgeTone = 'slate' | 'fuchsia' | 'amber';
@@ -35,9 +63,9 @@ interface ModifierBadge {
 }
 
 const BADGE_CLASSES: Record<BadgeTone, string> = {
-  slate: 'border-ink/20 bg-white text-ink-soft',
-  fuchsia: 'border-lilac-300 bg-lilac-100 text-lilac-600',
-  amber: 'border-sunny-500/70 bg-sunny-100 text-amber-800',
+  slate: 'border-ink/40 bg-white text-muted',
+  fuchsia: 'border-cage/60 bg-lavender/25 text-ink',
+  amber: 'border-amber-600 bg-doodle-yellow/70 text-ink',
 };
 
 const MODES: ReadonlyArray<{ value: GameMode; title: string; description: string; Icon: typeof Grid3x3 }> = [
@@ -57,12 +85,16 @@ const MODES: ReadonlyArray<{ value: GameMode; title: string; description: string
 
 const DIFFICULTIES: readonly Difficulty[] = ['EASY', 'MEDIUM', 'HARD'];
 
-type DashboardTab = 'play' | 'benchmark';
+export type DashboardTab = 'play' | 'benchmark';
 
 const TABS: ReadonlyArray<{ value: DashboardTab; title: string; short: string; Icon: typeof Gamepad2 }> = [
   { value: 'play', title: 'Play Game', short: 'Play', Icon: Gamepad2 },
   { value: 'benchmark', title: 'Algorithm Benchmark Lab', short: 'Benchmark Lab', Icon: FlaskConical },
 ];
+
+const OPTION_BASE = 'rounded-xl border-2 text-left transition-[background-color,box-shadow,transform] duration-100';
+const OPTION_SELECTED = 'border-ink bg-pale-blush shadow-sketch';
+const OPTION_IDLE = 'border-ink/25 bg-white hover:border-ink/60 hover:bg-pale-blush/50';
 
 const SOLVER_ENGINES: ReadonlyArray<{
   value: SolverStrategyType;
@@ -140,10 +172,34 @@ function label(value: string): string {
   return value.charAt(0) + value.slice(1).toLowerCase();
 }
 
-export function Dashboard({ onStart, isStarting, errorMessage }: DashboardProps) {
+function formatElapsed(ms: number): string {
+  const total = Math.floor(ms / 1000);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+}
+
+const DEFAULT_PROGRESS = emptyProgress();
+
+export function Dashboard({
+  onStart,
+  isStarting,
+  errorMessage,
+  tab: controlledTab,
+  onTabChange,
+  username = null,
+  progress = DEFAULT_PROGRESS,
+  activeGame = null,
+  onContinue,
+  onDiscardActiveGame,
+  onLogout,
+}: DashboardProps) {
   const [mode, setMode] = useState<GameMode>('CLASSIC');
-  const [difficulty, setDifficulty] = useState<Difficulty>('MEDIUM');
-  const [tab, setTab] = useState<DashboardTab>('play');
+  const [difficulty, setDifficulty] = useState<Difficulty>('EASY');
+  const [localTab, setLocalTab] = useState<DashboardTab>(controlledTab ?? 'play');
+  const tab = controlledTab ?? localTab;
+  const setTab = (next: DashboardTab): void => {
+    setLocalTab(next);
+    onTabChange?.(next);
+  };
   const [solverStrategy, setSolverStrategy] = useState<SolverStrategyType>(DEFAULT_SOLVER_STRATEGY);
   const [isDaily, setIsDaily] = useState(false);
   const [playerName, setPlayerName] = useState(loadPlayerName);
@@ -162,7 +218,8 @@ export function Dashboard({ onStart, isStarting, errorMessage }: DashboardProps)
     return () => controller.abort();
   }, []);
 
-  const canStart = !isStarting && (!isDaily || dailySeed !== null);
+  const levelUnlocked = isUnlocked(progress, mode, difficulty);
+  const canStart = !isStarting && levelUnlocked && (!isDaily || dailySeed !== null);
 
   const handleStart = (): void => {
     if (!canStart) {
@@ -184,46 +241,97 @@ export function Dashboard({ onStart, isStarting, errorMessage }: DashboardProps)
   };
 
   return (
-    <main className="relative min-h-screen bg-paper text-ink">
+    <main className="relative min-h-screen bg-white text-ink">
       <Doodles />
-      <AppHeader logoAs="h1">
-        <nav>
-          <div role="tablist" aria-label="Dashboard sections" className="flex items-center gap-5 sm:gap-7">
-            {TABS.map(({ value, title, short, Icon }) => (
-              <button
-                key={value}
-                type="button"
-                role="tab"
-                id={`tab-${value}`}
-                aria-label={title}
-                aria-selected={tab === value}
-                aria-controls={`panel-${value}`}
-                onClick={() => setTab(value)}
-                className={navLinkClass(tab === value)}
-              >
-                <Icon className="h-4 w-4 sm:hidden" aria-hidden="true" />
-                {short}
+      <TopNav>
+        <div role="tablist" aria-label="Dashboard sections" className="flex items-center gap-5">
+          {TABS.map(({ value, short, Icon }) => (
+            <button
+              key={value}
+              type="button"
+              role="tab"
+              id={`tab-${value}`}
+              aria-selected={tab === value}
+              aria-controls={`panel-${value}`}
+              onClick={() => setTab(value)}
+              className={`flex items-center gap-1.5 ${navItemClass(tab === value)}`}
+            >
+              <Icon className="h-4 w-4" aria-hidden="true" />
+              {short}
+            </button>
+          ))}
+        </div>
+      </TopNav>
+      <div className="relative z-10 mx-auto flex max-w-5xl flex-col gap-6 px-4 py-6 sm:py-8">
+        <div className="flex flex-col items-center gap-3 sm:flex-row sm:justify-between">
+          <p className="w-fit rounded-xl border-[1.5px] border-ink bg-pale-blush px-4 py-2 text-center text-lg text-ink">
+            ☆ Server-authoritative single player. Pick a mode, beat the clock.
+          </p>
+          {username && (
+            <div className="flex items-center gap-3">
+              <span data-testid="signed-in-as" className="sketch-pill bg-doodle-sky/60">
+                <UserRound className="h-4 w-4" aria-hidden="true" />
+                Signed in as <strong className="font-bold">{username}</strong>
+              </span>
+              <button type="button" onClick={onLogout} className="sketch-btn flex items-center gap-1.5 px-3 py-1.5">
+                <LogOut className="h-4 w-4" aria-hidden="true" />
+                Log out
               </button>
-            ))}
-          </div>
-        </nav>
-      </AppHeader>
+            </div>
+          )}
+        </div>
 
-      <div className="relative z-10 mx-auto flex max-w-5xl flex-col gap-6 px-4 py-8 sm:py-10">
+        {activeGame && (
+          <section
+            aria-label="Game in progress"
+            className="sketch-card flex flex-col gap-3 bg-doodle-yellow/40 p-4 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div className="flex items-start gap-3">
+              <Save className="mt-1 h-6 w-6 shrink-0 text-ink" aria-hidden="true" />
+              <div>
+                <p className="font-display text-2xl font-bold text-ink">Game in progress</p>
+                <p className="text-muted" data-testid="active-game-summary">
+                  {label(activeGame.mode.replace('_', ' '))} / {label(activeGame.difficulty)} ·{' '}
+                  {formatElapsed(activeGame.elapsedMs)} played
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={onContinue}
+                disabled={isStarting}
+                className="sketch-btn-primary flex items-center gap-2 px-4 py-2"
+              >
+                <Play className="h-4 w-4" aria-hidden="true" />
+                Continue playing
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (window.confirm('Discard your saved game and start a new one?')) {
+                    onDiscardActiveGame?.();
+                  }
+                }}
+                disabled={isStarting}
+                className="sketch-btn flex items-center gap-2 px-4 py-2"
+              >
+                <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                Start new game
+              </button>
+            </div>
+          </section>
+        )}
+
         <div id="panel-benchmark" role="tabpanel" aria-labelledby="tab-benchmark" hidden={tab !== 'benchmark'}>
           <BenchmarkLab />
         </div>
 
         <div id="panel-play" role="tabpanel" aria-labelledby="tab-play" hidden={tab !== 'play'}>
-          <div className="mb-6">
-            <h2 className="text-3xl leading-tight sm:text-4xl">New game</h2>
-            <p className="mt-1 text-lg text-ink-soft">Server-authoritative single player. Pick a mode, beat the clock.</p>
-          </div>
-
-          <div className="grid items-start gap-6 lg:grid-cols-[3fr_2fr]">
+          <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
             <section className="sketch-card flex flex-col gap-6 p-4 sm:p-6">
               <div>
-                <h3 className="section-label mb-3">Mode</h3>
+                <h2 className="mb-3 border-b border-dashed border-ink/30 pb-1 text-xl font-bold text-ink">Mode</h2>
                 <div role="radiogroup" aria-label="Game mode" className="grid gap-3 sm:grid-cols-2">
                   {MODES.map(({ value, title, description, Icon }) => {
                     const selected = mode === value;
@@ -233,14 +341,19 @@ export function Dashboard({ onStart, isStarting, errorMessage }: DashboardProps)
                         type="button"
                         role="radio"
                         aria-checked={selected}
-                        onClick={() => setMode(value)}
-                        className={`sketch-option p-4 ${selected ? 'sketch-option-selected' : ''}`}
+                        onClick={() => {
+                          setMode(value);
+                          if (!isUnlocked(progress, value, difficulty)) {
+                            setDifficulty('EASY');
+                          }
+                        }}
+                        className={`${OPTION_BASE} p-4 ${selected ? OPTION_SELECTED : OPTION_IDLE}`}
                       >
-                        <span className="flex items-center gap-2 text-xl">
-                          <Icon className={`h-5 w-5 ${selected ? 'text-lilac-600' : 'text-ink-faint'}`} aria-hidden="true" />
+                        <span className="flex items-center gap-2 text-lg font-bold">
+                          <Icon className={`h-5 w-5 ${selected ? 'text-cage' : 'text-muted'}`} aria-hidden="true" />
                           {title}
                         </span>
-                        <span className="mt-1 block leading-snug text-ink-soft">{description}</span>
+                        <span className="mt-1 block text-muted">{description}</span>
                       </button>
                     );
                   })}
@@ -248,25 +361,46 @@ export function Dashboard({ onStart, isStarting, errorMessage }: DashboardProps)
               </div>
 
               <div>
-                <h3 className="section-label mb-3">Difficulty</h3>
+                <h2 className="mb-3 border-b border-dashed border-ink/30 pb-1 text-xl font-bold text-ink">Difficulty</h2>
                 <div role="radiogroup" aria-label="Difficulty" className="grid gap-3 sm:grid-cols-3">
                   {DIFFICULTIES.map((value) => {
                     const selected = difficulty === value;
+                    const locked = lockReason(progress, mode, value);
                     return (
                       <button
                         key={value}
                         type="button"
                         role="radio"
                         aria-checked={selected}
-                        onClick={() => setDifficulty(value)}
-                        className={`sketch-option flex flex-col gap-2 p-3 ${selected ? 'sketch-option-selected' : ''}`}
+                        aria-disabled={locked !== null}
+                        title={locked ?? undefined}
+                        onClick={() => {
+                          if (locked === null) {
+                            setDifficulty(value);
+                          }
+                        }}
+                        className={`${OPTION_BASE} flex flex-col gap-2 p-3 ${
+                          locked !== null
+                            ? 'cursor-not-allowed border-dashed border-ink/30 bg-pale-blush/60 text-muted'
+                            : selected
+                              ? OPTION_SELECTED
+                              : OPTION_IDLE
+                        }`}
                       >
-                        <span className="text-xl">{label(value)}</span>
+                        <span className="flex items-center gap-1.5 text-lg font-bold">
+                          {locked !== null && <Lock className="h-4 w-4 text-muted" aria-hidden="true" />}
+                          {label(value)}
+                        </span>
+                        {locked !== null && (
+                          <span data-testid={`lock-${value}`} className="text-sm text-muted">
+                            {locked}
+                          </span>
+                        )}
                         <span className="flex flex-wrap gap-1.5" data-testid={`badges-${value}`}>
                           {modifierBadges(mode, value).map((badge) => (
                             <span
                               key={badge.label}
-                              className={`rounded-md border px-1.5 py-0.5 text-xs leading-tight ${BADGE_CLASSES[badge.tone]}`}
+                              className={`rounded-full border px-2 py-0.5 text-xs leading-tight ${BADGE_CLASSES[badge.tone]}`}
                             >
                               {badge.label}
                             </span>
@@ -279,7 +413,7 @@ export function Dashboard({ onStart, isStarting, errorMessage }: DashboardProps)
               </div>
 
               <div>
-                <h3 className="section-label mb-3">Solver Engine</h3>
+                <h2 className="mb-3 border-b border-dashed border-ink/30 pb-1 text-xl font-bold text-ink">Solver Engine</h2>
                 <div role="radiogroup" aria-label="Solver engine" className="grid gap-3 sm:grid-cols-2">
                   {SOLVER_ENGINES.map(({ value, title, description, Icon }) => {
                     const selected = (isDaily ? DEFAULT_SOLVER_STRATEGY : solverStrategy) === value;
@@ -291,36 +425,38 @@ export function Dashboard({ onStart, isStarting, errorMessage }: DashboardProps)
                         aria-checked={selected}
                         disabled={isDaily}
                         onClick={() => setSolverStrategy(value)}
-                        className={`sketch-option p-3 ${selected ? 'sketch-option-selected' : ''}`}
+                        className={`${OPTION_BASE} p-3 disabled:cursor-not-allowed disabled:opacity-60 ${
+                          selected ? 'border-ink bg-lavender/30 shadow-sketch' : OPTION_IDLE
+                        }`}
                       >
-                        <span className="flex items-center gap-2 text-lg">
-                          <Icon className={`h-4 w-4 ${selected ? 'text-lilac-600' : 'text-ink-faint'}`} aria-hidden="true" />
+                        <span className="flex items-center gap-2 font-bold">
+                          <Icon className={`h-4 w-4 ${selected ? 'text-cage' : 'text-muted'}`} aria-hidden="true" />
                           {title}
                         </span>
-                        <span className="mt-1 block text-sm leading-snug text-ink-soft">{description}</span>
+                        <span className="mt-1 block text-sm text-muted">{description}</span>
                       </button>
                     );
                   })}
                 </div>
                 {isDaily && (
-                  <p data-testid="solver-locked" className="mt-2 text-sm text-amber-800">
+                  <p data-testid="solver-locked" className="mt-2 text-sm text-muted">
                     The Daily Seed Challenge always uses the Optimized engine so everyone gets the same puzzle.
                   </p>
                 )}
               </div>
 
-              <div className="rounded-xl border-2 border-dashed border-lilac-300 bg-lilac-50 p-4">
+              <div className="rounded-xl border-2 border-dashed border-ink/40 bg-doodle-sky/40 p-4">
                 <div className="flex items-start justify-between gap-4">
                   <div>
-                    <p className="flex items-center gap-2 text-xl">
-                      <CalendarDays className="h-5 w-5 text-lilac-500" aria-hidden="true" />
+                    <p className="flex items-center gap-2 text-lg font-bold">
+                      <CalendarDays className="h-5 w-5 text-ink" aria-hidden="true" />
                       Daily Seed Challenge
                     </p>
-                    <p className="mt-1 leading-snug text-ink-soft">
+                    <p className="mt-1 text-muted">
                       Everyone gets the same puzzle today. Wins are replay-verified by the server and ranked
                       (+5s per wrong answer).
                     </p>
-                    <p className="mt-1 font-mono text-xs text-ink-faint" data-testid="daily-seed">
+                    <p className="mt-1 font-mono text-xs text-muted" data-testid="daily-seed">
                       {dailySeed ? dailySeed.seed : dailyUnavailable ? 'Daily seed unavailable' : 'Loading daily seed…'}
                     </p>
                   </div>
@@ -330,19 +466,19 @@ export function Dashboard({ onStart, isStarting, errorMessage }: DashboardProps)
                     aria-checked={isDaily}
                     aria-label="Daily Seed Challenge"
                     onClick={() => setIsDaily((value) => !value)}
-                    className={`relative h-8 w-14 shrink-0 rounded-full border-2 border-ink outline-none transition-colors focus-visible:ring-2 focus-visible:ring-lilac-400 focus-visible:ring-offset-2 ${
-                      isDaily ? 'bg-lilac-300' : 'bg-white'
+                    className={`relative h-7 w-12 shrink-0 rounded-full border-2 border-ink transition-colors ${
+                      isDaily ? 'bg-lavender' : 'bg-white'
                     }`}
                   >
                     <span
-                      className={`absolute left-0.5 top-0.5 h-6 w-6 rounded-full border-2 border-ink bg-white transition-transform ${
-                        isDaily ? 'translate-x-6' : 'translate-x-0'
+                      className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full border-2 border-ink bg-white transition-transform ${
+                        isDaily ? 'translate-x-5' : 'translate-x-0'
                       }`}
                     />
                   </button>
                 </div>
                 {isDaily && (
-                  <label className="mt-4 block text-ink-soft">
+                  <label className="mt-4 block text-ink">
                     Name on the leaderboard
                     <input
                       type="text"
@@ -350,14 +486,14 @@ export function Dashboard({ onStart, isStarting, errorMessage }: DashboardProps)
                       maxLength={MAX_PLAYER_NAME_LENGTH}
                       placeholder="Anonymous"
                       onChange={(event) => setPlayerName(event.target.value)}
-                      className="mt-1 w-full rounded-lg border-2 border-ink bg-white px-3 py-2 text-lg text-ink outline-none placeholder:text-ink-faint focus:ring-2 focus:ring-lilac-300"
+                      className="mt-1 w-full rounded-lg border-2 border-ink bg-white px-3 py-2 text-ink outline-none focus:border-cage"
                     />
                   </label>
                 )}
               </div>
 
               {errorMessage && (
-                <p role="alert" className="rounded-lg border-2 border-red-300 bg-red-50 px-3 py-2 text-red-700">
+                <p role="alert" className="rounded-lg border-[1.5px] border-crimson bg-pale-blush px-3 py-2 text-crimson">
                   {errorMessage}
                 </p>
               )}
@@ -366,7 +502,7 @@ export function Dashboard({ onStart, isStarting, errorMessage }: DashboardProps)
                 type="button"
                 onClick={handleStart}
                 disabled={!canStart}
-                className="sketch-btn sketch-btn-primary px-6 py-3 text-xl shadow-sketch"
+                className="sketch-btn-primary flex items-center justify-center gap-2 px-6 py-3 text-xl"
               >
                 {isStarting ? (
                   <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
@@ -379,9 +515,9 @@ export function Dashboard({ onStart, isStarting, errorMessage }: DashboardProps)
               </button>
             </section>
 
-            <section className="sketch-card p-4 sm:p-6">
+            <section className="sketch-card h-fit p-4 sm:p-6">
               <LeaderboardTable mode={mode} difficulty={difficulty} />
-              <p className="mt-3 text-sm text-ink-faint">
+              <p className="mt-3 text-sm text-muted">
                 Showing {label(mode.replace('_', ' '))} / {label(difficulty)}. Only Daily Seed runs are ranked.
               </p>
             </section>

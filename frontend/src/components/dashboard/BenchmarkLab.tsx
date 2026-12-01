@@ -1,4 +1,4 @@
-import { CircleCheck, Loader2, Play, TriangleAlert } from 'lucide-react';
+import { CircleCheck, FlaskConical, Loader2, TriangleAlert } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { ApiError, runAlgorithmBenchmark } from '../../services/apiClient';
 import type { BenchmarkResultDTO, Difficulty, StrategyBenchmarkStats } from '../../types/game';
@@ -42,51 +42,39 @@ function barWidth(value: number, peak: number): string {
   return `${Math.max(MIN_BAR_PERCENT, (value / peak) * 100)}%`;
 }
 
-const NAIVE_FILL = 'bg-blush-200';
-const OPTIMIZED_FILL = 'bg-lilac-300';
-
-function label(value: string): string {
-  return value.charAt(0) + value.slice(1).toLowerCase();
-}
-
 function Bar({ value, peak, text, tone, testId }: { value: number; peak: number; text: string; tone: string; testId: string }) {
   return (
-    <div className="flex items-center gap-3">
-      <div className="h-5 flex-1 rounded-lg border-2 border-ink bg-white p-0.5">
-        <div
-          data-testid={testId}
-          className={`h-full rounded-[5px] border-ink/70 ${tone} ${value > 0 ? 'border' : ''}`}
-          style={{ width: barWidth(value, peak) }}
-        />
+    <div className="flex items-center gap-2">
+      <div className="h-4 flex-1 overflow-hidden rounded-full border-[1.5px] border-ink bg-white">
+        <div data-testid={testId} className={`h-full rounded-full border-r-[1.5px] border-ink ${tone}`} style={{ width: barWidth(value, peak) }} />
       </div>
       <span className="w-24 shrink-0 text-right font-mono text-xs tabular-nums text-ink">{text}</span>
     </div>
   );
 }
 
-function StatsCard({ title, subtitle, stats, swatch }: { title: string; subtitle: string; stats: StrategyBenchmarkStats; swatch: string }) {
-  const rows = [
-    { label: 'p50 latency', value: formatMillis(stats.p50LatencyMs) },
-    { label: 'p95 latency', value: formatMillis(stats.p95LatencyMs) },
-    { label: 'Avg nodes', value: formatCount(stats.avgNodesVisited) },
-    { label: 'Peak RAM', value: formatMemory(stats.peakMemoryBytes) },
-  ];
+function StatsCard({ title, subtitle, stats, tone }: { title: string; subtitle: string; stats: StrategyBenchmarkStats; tone: string }) {
   return (
-    <div data-testid={`card-${stats.strategy}`} className="overflow-hidden rounded-xl border-2 border-ink bg-white">
-      <div className="flex items-start gap-2 border-b-2 border-ink px-3 py-2">
-        <span className={`mt-1 h-3.5 w-3.5 shrink-0 rounded-[4px] border-2 border-ink ${swatch}`} aria-hidden="true" />
-        <div className="min-w-0">
-          <h4 className="truncate text-lg leading-tight">{title}</h4>
-          <p className="text-sm leading-snug text-ink-soft">{subtitle}</p>
+    <div data-testid={`card-${stats.strategy}`} className="sketch-panel p-3">
+      <h3 className="text-lg font-bold text-ink">{title}</h3>
+      <p className="mb-2 text-sm text-muted">{subtitle}</p>
+      <dl className="grid grid-cols-2 gap-1.5 text-xs">
+        <div className="rounded-md bg-pale-blush px-2 py-1">
+          <dt className="text-muted">p50</dt>
+          <dd className={`font-mono font-semibold ${tone}`}>{formatMillis(stats.p50LatencyMs)}</dd>
         </div>
-      </div>
-      <dl>
-        {rows.map((row) => (
-          <div key={row.label} className="flex items-center justify-between gap-2 px-3 py-1.5 odd:bg-blush-50">
-            <dt className="text-ink-soft">{row.label}</dt>
-            <dd className="font-mono text-sm font-bold tabular-nums">{row.value}</dd>
-          </div>
-        ))}
+        <div className="rounded-md bg-pale-blush px-2 py-1">
+          <dt className="text-muted">p95</dt>
+          <dd className={`font-mono font-semibold ${tone}`}>{formatMillis(stats.p95LatencyMs)}</dd>
+        </div>
+        <div className="rounded-md bg-pale-blush px-2 py-1">
+          <dt className="text-muted">Avg nodes</dt>
+          <dd className={`font-mono font-semibold ${tone}`}>{formatCount(stats.avgNodesVisited)}</dd>
+        </div>
+        <div className="rounded-md bg-pale-blush px-2 py-1">
+          <dt className="text-muted">Peak RAM</dt>
+          <dd className={`font-mono font-semibold ${tone}`}>{formatMemory(stats.peakMemoryBytes)}</dd>
+        </div>
       </dl>
     </div>
   );
@@ -97,8 +85,10 @@ function Correctness({ result }: { result: BenchmarkResultDTO }) {
   return (
     <div
       data-testid="correctness"
-      className={`flex flex-wrap items-center gap-2 rounded-xl border-2 px-3 py-2 ${
-        perfect ? 'border-emerald-600/50 bg-emerald-50 text-emerald-800' : 'border-red-300 bg-red-50 text-red-700'
+      className={`flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold ${
+        perfect
+          ? 'border-[1.5px] border-ink bg-blush text-ink'
+          : 'border-[1.5px] border-crimson bg-pale-blush text-crimson'
       }`}
     >
       {perfect ? (
@@ -106,12 +96,12 @@ function Correctness({ result }: { result: BenchmarkResultDTO }) {
       ) : (
         <TriangleAlert className="h-5 w-5 shrink-0" aria-hidden="true" />
       )}
-      <span className="text-lg">
+      <span>
         {perfect
           ? `Correctness verified: ${formatPercent(result.oracleAgreementPercent, 0)} match with the oracle`
           : `Correctness mismatch: only ${formatPercent(result.oracleAgreementPercent)} agreement with the oracle`}
       </span>
-      <span className="text-sm opacity-80">
+      <span className="text-xs font-normal opacity-80">
         {result.comparedCount} compared
         {result.inconclusiveCount > 0 ? `, ${result.inconclusiveCount} inconclusive (oracle budget)` : ''}
       </span>
@@ -119,74 +109,66 @@ function Correctness({ result }: { result: BenchmarkResultDTO }) {
   );
 }
 
-function SummaryTile({ title, value, suffix, testId }: { title: string; value: string; suffix: string; testId: string }) {
-  return (
-    <div className="rounded-xl border-2 border-ink bg-white px-3 py-2 text-center">
-      <p className="section-label text-xs">{title}</p>
-      <p className="mt-0.5">
-        <span data-testid={testId} className="font-mono text-2xl font-bold text-lilac-600">
-          {value}
-        </span>
-        <span className="ml-1 text-ink-soft">{suffix}</span>
-      </p>
-    </div>
-  );
-}
-
 function ResultView({ result, wallMs }: { result: BenchmarkResultDTO; wallMs: number | null }) {
   const rows = metricRows(result);
   return (
-    <div data-testid="benchmark-result" className="flex flex-col gap-5">
+    <div data-testid="benchmark-result" className="flex flex-col gap-4">
       <Correctness result={result} />
 
-      <div className="sketch-card p-4 sm:p-6">
-        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b-2 border-dashed border-ink/20 pb-3">
-          <h3 className="text-2xl">Naive Backtracking vs Optimized Backtracking</h3>
-          <p className="font-mono text-xs text-ink-soft">
-            {label(result.difficulty)} • {result.batchSize} puzzles • 9x9 Killer
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className="sketch-panel bg-pale-blush p-3 text-center">
+          <p className="text-muted">Node reduction</p>
+          <p data-testid="node-reduction" className="font-mono text-2xl font-bold text-ink">
+            {formatPercent(result.nodeReductionPercent)}
           </p>
         </div>
-
-        <div className="mt-4 grid gap-3 sm:grid-cols-3">
-          <SummaryTile title="Node reduction" value={formatPercent(result.nodeReductionPercent)} suffix="fewer" testId="node-reduction" />
-          <SummaryTile
-            title="p50 speedup"
-            value={formatSpeedup(result.naive.p50LatencyMs, result.optimized.p50LatencyMs)}
-            suffix="faster"
-            testId="speedup-p50"
-          />
-          <SummaryTile
-            title="p95 speedup"
-            value={formatSpeedup(result.naive.p95LatencyMs, result.optimized.p95LatencyMs)}
-            suffix="faster"
-            testId="speedup-p95"
-          />
+        <div className="sketch-panel bg-pale-blush p-3 text-center">
+          <p className="text-muted">p50 speedup</p>
+          <p data-testid="speedup-p50" className="font-mono text-2xl font-bold text-ink">
+            {formatSpeedup(result.naive.p50LatencyMs, result.optimized.p50LatencyMs)}
+          </p>
         </div>
+        <div className="sketch-panel bg-pale-blush p-3 text-center">
+          <p className="text-muted">p95 speedup</p>
+          <p data-testid="speedup-p95" className="font-mono text-2xl font-bold text-ink">
+            {formatSpeedup(result.naive.p95LatencyMs, result.optimized.p95LatencyMs)}
+          </p>
+        </div>
+      </div>
 
-        <div className="mt-5 flex flex-wrap items-center gap-4 text-ink-soft">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <StatsCard
+          title="NaiveBacktrackingSolver"
+          subtitle="Reference oracle: row-major exhaustive backtracking"
+          stats={result.naive}
+          tone="text-crimson"
+        />
+        <StatsCard
+          title="OptimizedBacktrackingSolver"
+          subtitle="MRV + forward checking + cage-sum pruning"
+          stats={result.optimized}
+          tone="text-cage"
+        />
+      </div>
+
+      <div className="sketch-panel p-3">
+        <div className="mb-2 flex items-center gap-4 text-sm text-muted">
           <span className="flex items-center gap-1.5">
-            <span className={`h-3.5 w-3.5 rounded-[4px] border-2 border-ink ${NAIVE_FILL}`} aria-hidden="true" /> Naive (oracle)
+            <span className="h-3 w-3 rounded-sm border border-ink bg-dusty-rose" aria-hidden="true" /> Naive (oracle)
           </span>
           <span className="flex items-center gap-1.5">
-            <span className={`h-3.5 w-3.5 rounded-[4px] border-2 border-ink ${OPTIMIZED_FILL}`} aria-hidden="true" /> Optimized (MRV +
-            pruning)
+            <span className="h-3 w-3 rounded-sm border border-ink bg-lavender" aria-hidden="true" /> Optimized
           </span>
         </div>
-        <div className="mt-3 flex flex-col gap-4">
+        <div className="flex flex-col gap-3">
           {rows.map((row) => {
             const peak = Math.max(row.naive, row.optimized);
             return (
               <div key={row.key} data-testid={`row-${row.key}`}>
-                <p className="mb-1 text-lg">{row.label}</p>
-                <div className="flex flex-col gap-1.5">
-                  <Bar value={row.naive} peak={peak} text={row.format(row.naive)} tone={NAIVE_FILL} testId={`bar-${row.key}-naive`} />
-                  <Bar
-                    value={row.optimized}
-                    peak={peak}
-                    text={row.format(row.optimized)}
-                    tone={OPTIMIZED_FILL}
-                    testId={`bar-${row.key}-optimized`}
-                  />
+                <p className="mb-1 text-ink">{row.label}</p>
+                <div className="flex flex-col gap-1">
+                  <Bar value={row.naive} peak={peak} text={row.format(row.naive)} tone="bg-dusty-rose" testId={`bar-${row.key}-naive`} />
+                  <Bar value={row.optimized} peak={peak} text={row.format(row.optimized)} tone="bg-lavender" testId={`bar-${row.key}-optimized`} />
                 </div>
               </div>
             );
@@ -194,33 +176,12 @@ function ResultView({ result, wallMs }: { result: BenchmarkResultDTO; wallMs: nu
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <StatsCard
-          title="NaiveBacktrackingSolver"
-          subtitle="Reference oracle: row-major exhaustive backtracking"
-          stats={result.naive}
-          swatch={NAIVE_FILL}
-        />
-        <StatsCard
-          title="OptimizedBacktrackingSolver"
-          subtitle="MRV + forward checking + cage-sum pruning"
-          stats={result.optimized}
-          swatch={OPTIMIZED_FILL}
-        />
-      </div>
-
-      <p className="text-sm text-ink-faint">
+      <p className="text-sm text-muted">
         {result.batchSize} {result.difficulty} puzzles (seed prefix "{result.seedPrefix}"), same puzzles for both solvers.
         {wallMs !== null ? ` Wall time ${(wallMs / 1000).toFixed(1)}s.` : ''}
       </p>
     </div>
   );
-}
-
-function pillClass(selected: boolean): string {
-  return `rounded-full border-2 border-ink px-3.5 py-1 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-lilac-400 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50 ${
-    selected ? 'bg-blush-100 shadow-sketch-sm' : 'bg-white hover:bg-blush-50'
-  }`;
 }
 
 export function BenchmarkLab() {
@@ -269,30 +230,25 @@ export function BenchmarkLab() {
   const running = state === 'running';
 
   return (
-    <section aria-label="Algorithm Benchmark Lab" className="flex flex-col gap-5">
-      <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <h2 className="text-3xl leading-tight sm:text-4xl">Algorithm Benchmark Lab</h2>
-          <p className="mt-1 max-w-xl text-lg leading-snug text-ink-soft">
-            Generates puzzles, solves each one with the naive oracle and the optimized solver, and checks that both
-            return the generated solution.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => void run()}
-          disabled={running}
-          className="sketch-btn sketch-btn-primary self-start shadow-sketch lg:self-auto"
-        >
-          {running ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
-          {running ? 'Running benchmark…' : 'Run benchmark'}
-        </button>
+    <section
+      aria-label="Algorithm Benchmark Lab"
+      className="sketch-card flex flex-col gap-5 p-4 sm:p-6"
+    >
+      <header>
+        <h2 className="flex items-center gap-2 text-3xl font-bold text-ink">
+          <FlaskConical className="h-6 w-6 text-cage" aria-hidden="true" />
+          Algorithm Benchmark Lab
+        </h2>
+        <p className="mt-1 text-muted">
+          Generates puzzles, solves each one with the naive oracle and the optimized solver, and checks that both
+          return the generated solution.
+        </p>
       </header>
 
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <h3 className="section-label mr-1 text-xs">Batch size</h3>
-          <div role="radiogroup" aria-label="Batch size" className="flex gap-2">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <h3 className="mb-2 text-lg font-bold text-ink">Batch size</h3>
+          <div role="radiogroup" aria-label="Batch size" className="grid grid-cols-3 gap-2">
             {BATCH_SIZES.map((size) => (
               <button
                 key={size}
@@ -301,16 +257,20 @@ export function BenchmarkLab() {
                 aria-checked={batchSize === size}
                 disabled={running}
                 onClick={() => setBatchSize(size)}
-                className={`font-mono font-bold ${pillClass(batchSize === size)}`}
+                className={`rounded-full border-2 px-3 py-1.5 font-mono text-sm font-bold transition-colors disabled:opacity-50 ${
+                  batchSize === size
+                    ? 'border-ink bg-blush shadow-sketch-sm'
+                    : 'border-ink/40 bg-white hover:border-ink'
+                }`}
               >
                 {size}
               </button>
             ))}
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <h3 className="section-label mr-1 text-xs">Difficulty</h3>
-          <div role="radiogroup" aria-label="Benchmark difficulty" className="flex gap-2">
+        <div>
+          <h3 className="mb-2 text-lg font-bold text-ink">Difficulty</h3>
+          <div role="radiogroup" aria-label="Benchmark difficulty" className="grid grid-cols-3 gap-2">
             {DIFFICULTIES.map((value) => (
               <button
                 key={value}
@@ -319,42 +279,52 @@ export function BenchmarkLab() {
                 aria-checked={difficulty === value}
                 disabled={running}
                 onClick={() => setDifficulty(value)}
-                className={pillClass(difficulty === value)}
+                className={`rounded-full border-2 px-3 py-1.5 font-bold transition-colors disabled:opacity-50 ${
+                  difficulty === value
+                    ? 'border-ink bg-blush shadow-sketch-sm'
+                    : 'border-ink/40 bg-white hover:border-ink'
+                }`}
               >
-                {label(value)}
+                {value.charAt(0) + value.slice(1).toLowerCase()}
               </button>
             ))}
           </div>
         </div>
       </div>
 
-      {running && (
-        <div className="flex flex-wrap items-center gap-3">
-          <p role="status" className="text-ink-soft">
-            {batchSize} {difficulty.toLowerCase()} puzzles can take up to ~25 s.
-          </p>
-          <button type="button" onClick={cancel} className="sketch-btn px-3 py-1 text-sm">
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={() => void run()}
+          disabled={running}
+          className="sketch-btn-primary flex items-center gap-2 px-5 py-2.5 text-lg"
+        >
+          {running && <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />}
+          {running ? 'Running benchmark…' : 'Run benchmark'}
+        </button>
+        {running && (
+          <button
+            type="button"
+            onClick={cancel}
+            className="sketch-btn px-4 py-2.5"
+          >
             Stop waiting
           </button>
-        </div>
-      )}
+        )}
+        {running && (
+          <p role="status" className="text-muted">
+            {batchSize} {difficulty.toLowerCase()} puzzles can take up to ~25 s.
+          </p>
+        )}
+      </div>
 
       {error !== null && (
-        <p role="alert" className="rounded-xl border-2 border-red-300 bg-red-50 px-3 py-2 text-red-700">
+        <p role="alert" className="rounded-lg border-[1.5px] border-crimson bg-pale-blush px-3 py-2 text-crimson">
           {error}
         </p>
       )}
 
-      {result !== null ? (
-        <ResultView result={result} wallMs={wallMs} />
-      ) : (
-        !running && (
-          <div className="sketch-card border-dashed px-4 py-10 text-center text-lg text-ink-soft shadow-none">
-            Pick a batch size and difficulty, then press <span className="text-ink">Run benchmark</span> to compare both
-            solvers.
-          </div>
-        )
-      )}
+      {result !== null && <ResultView result={result} wallMs={wallMs} />}
     </section>
   );
 }

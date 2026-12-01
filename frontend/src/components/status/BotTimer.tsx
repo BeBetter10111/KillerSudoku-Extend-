@@ -5,9 +5,9 @@ import { formatClock } from '../../utils/formatTime';
 
 function fillFor(ratio: number): string {
   if (ratio > 0.5) {
-    return 'bg-fuchsia-400';
+    return 'bg-fuchsia-500';
   }
-  return ratio > 0.25 ? 'bg-amber-400' : 'bg-rose-500';
+  return ratio > 0.25 ? 'bg-amber-500' : 'bg-rose-500';
 }
 
 export function BotTimer() {
@@ -25,11 +25,15 @@ export function BotTimer() {
     return (
       <div
         data-testid="bot-spawn-timer"
-        className="sketch-chip font-normal"
+        className="sketch-panel w-full px-3 py-2"
       >
-        <Clock3 className="h-4 w-4" aria-hidden="true" />
-        Bot arrives in
-        <span className="font-mono font-bold tabular-nums">{formatClock(spawnRemainingMs)}</span>
+        <div className="flex items-center justify-between text-sm font-semibold">
+          <span className="flex items-center gap-1.5 text-ink">
+            <Clock3 className="h-4 w-4" aria-hidden="true" />
+            Bot arrives in
+          </span>
+          <span className="sketch-pill py-0 font-mono tabular-nums">{formatClock(spawnRemainingMs)}</span>
+        </div>
       </div>
     );
   }
@@ -43,24 +47,28 @@ export function BotTimer() {
   return (
     <div
       data-testid="bot-timer"
-      className="sketch-chip min-w-[190px] font-normal"
+      className="sketch-panel w-full border-cage px-3 py-2"
     >
-      <Bot className="h-4 w-4 shrink-0 text-fuchsia-600" aria-hidden="true" />
-      Bot
+      <div className="mb-1 flex items-center justify-between text-sm font-semibold">
+        <span className="flex items-center gap-1.5 text-cage">
+          <Bot className="h-4 w-4" aria-hidden="true" />
+          Bot revealed
+        </span>
+        <span className="sketch-pill py-0 font-mono tabular-nums">{(remainingMs / 1000).toFixed(1)}s</span>
+      </div>
       <div
         role="progressbar"
         aria-label="Bot countdown"
         aria-valuemin={0}
         aria-valuemax={Math.round(botMaxMs / 1000)}
         aria-valuenow={Math.round(remainingMs / 1000)}
-        className="h-2.5 min-w-[48px] flex-1 overflow-hidden rounded-full border border-ink bg-white"
+        className="h-3 overflow-hidden rounded-full border-[1.5px] border-ink bg-white"
       >
         <div
           className={`h-full rounded-full transition-[width] duration-100 ease-linear ${fillFor(ratio)}`}
           style={{ width: `${ratio * 100}%` }}
         />
       </div>
-      <span className="font-mono font-bold tabular-nums">{(remainingMs / 1000).toFixed(1)}s</span>
     </div>
   );
 }

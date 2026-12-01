@@ -29,7 +29,7 @@ export const CageOverlay = memo(function CageOverlay() {
             strokeWidth={isAlertActive ? 4 : 2.5}
             data-alert={isAlertActive}
             className={
-              isAlertActive ? 'animate-cage-alert stroke-amber-500 motion-reduce:animate-none' : 'stroke-lilac-400'
+              isAlertActive ? 'stroke-crimson/70' : 'stroke-cage/70'
             }
           />
         ))}
@@ -40,8 +40,8 @@ export const CageOverlay = memo(function CageOverlay() {
           data-testid="cage-sum"
           data-row={shape.label.row}
           data-col={shape.label.col}
-          className={`absolute p-[0.9%] font-mono text-[8px] font-bold leading-none sm:text-[10px] ${
-            isAlertActive ? 'text-amber-700' : 'text-ink-soft'
+          className={`absolute p-[0.9%] font-mono text-[9px] font-bold leading-none sm:text-[11px] ${
+            isAlertActive ? 'text-crimson' : 'text-ink'
           }`}
           style={{
             left: `${(shape.label.col / GRID_SIZE) * 100}%`,

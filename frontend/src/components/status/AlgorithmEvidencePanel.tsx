@@ -11,8 +11,8 @@ const MIN_BAR_PERCENT = 8;
 
 function Metric({ label, value, testId }: { label: string; value: string; testId: string }) {
   return (
-    <div className="flex items-center justify-between gap-2 border-b border-dashed border-ink/15 py-1.5 last:border-b-0">
-      <dt className="text-ink-soft">{label}</dt>
+    <div className="flex items-center justify-between gap-2 border-b border-dashed border-ink/25 py-1.5">
+      <dt className="text-muted">{label}</dt>
       <dd data-testid={testId} className="font-mono text-sm font-bold tabular-nums text-ink">
         {value}
       </dd>
@@ -25,9 +25,9 @@ function OracleBadge({ verified }: { verified: boolean }) {
     return (
       <span
         data-testid="oracle-badge"
-        className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-blush-100 px-2.5 py-0.5 text-sm text-ink"
+        className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-ink bg-blush px-2.5 py-0.5 text-sm text-ink"
       >
-        <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+        <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
         Oracle Verified (100% Match)
       </span>
     );
@@ -35,7 +35,7 @@ function OracleBadge({ verified }: { verified: boolean }) {
   return (
     <span
       data-testid="oracle-badge"
-      className="inline-flex items-center gap-1.5 rounded-full border-2 border-dashed border-ink/40 bg-white px-2.5 py-0.5 text-sm text-ink-soft"
+      className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-ink/40 bg-white px-2.5 py-0.5 text-sm text-muted"
     >
       <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
       Not oracle-verified
@@ -57,8 +57,8 @@ function Sparkline({ history }: { history: AlgorithmMetrics[] }) {
         <div
           key={history.length - recent.length + index}
           title={`${run.operationType}: ${formatMillis(run.executionTimeMs)}`}
-          className={`min-w-[6px] flex-1 rounded-t-[3px] border border-ink/60 ${
-            run.strategyUsed === 'NAIVE_ORACLE' ? 'bg-blush-200' : 'bg-lilac-300'
+          className={`min-w-[6px] flex-1 rounded-t-sm border-[1.5px] border-b-0 border-ink ${
+            run.strategyUsed === 'NAIVE_ORACLE' ? 'bg-blush' : 'bg-lavender'
           }`}
           style={{ height: `${Math.max(MIN_BAR_PERCENT, (run.executionTimeMs / peak) * 100)}%` }}
         />
@@ -89,18 +89,18 @@ export function AlgorithmEvidencePanel() {
       aria-label="Algorithm evidence"
       data-testid="algorithm-evidence"
       className={`w-full rounded-2xl border-2 bg-white p-4 shadow-sketch transition-colors duration-500 ${
-        isFresh ? 'border-lilac-500' : 'border-ink'
+        isFresh ? 'border-emerald-400/70' : 'border-ink'
       }`}
     >
-      <header className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="flex items-center gap-1.5 text-2xl leading-none text-ink">
-          <Activity className="h-5 w-5 text-lilac-500" aria-hidden="true" />
+      <header className="mb-2 flex items-center justify-between gap-2 border-b border-dashed border-ink/30 pb-2">
+        <h2 className="flex items-center gap-1.5 text-xl font-bold text-ink">
+          <Activity className="h-4 w-4 text-cage" aria-hidden="true" />
           Algorithm Evidence
         </h2>
         {latest !== null && (
-          <span className="flex items-center gap-1.5 rounded-full border-2 border-ink bg-blush-100 px-2 py-0.5 text-sm text-ink">
+          <span className="flex items-center gap-1.5 rounded-full border-[1.5px] border-ink bg-blush px-2 text-sm text-ink">
             <span
-              className={`h-2 w-2 rounded-full bg-emerald-500 ${isFresh ? 'animate-pulse motion-reduce:animate-none' : ''}`}
+              className={`h-2 w-2 rounded-full bg-crimson ${isFresh ? 'animate-pulse motion-reduce:animate-none' : ''}`}
               aria-hidden="true"
             />
             Live
@@ -109,7 +109,7 @@ export function AlgorithmEvidencePanel() {
       </header>
 
       {latest === null ? (
-        <p data-testid="evidence-empty" className="rounded-xl border-2 border-dashed border-blush-300 bg-blush-50 py-4 text-center text-ink-soft">
+        <p data-testid="evidence-empty" className="py-4 text-center text-muted">
           Waiting for algorithm telemetry...
         </p>
       ) : (
@@ -117,19 +117,19 @@ export function AlgorithmEvidencePanel() {
           <div className="mb-2 flex flex-wrap items-center gap-1.5">
             <span
               data-testid="strategy-badge"
-              className="rounded-md border border-ink/30 bg-lilac-50 px-2 py-0.5 font-mono text-xs font-bold text-ink"
+              className="rounded-full border-[1.5px] border-ink bg-white px-2 py-0.5 font-mono text-xs font-bold text-ink"
             >
               {latest.strategyUsed}
             </span>
             <span
               data-testid="operation-badge"
-              className="rounded-md border border-ink/30 bg-blush-100 px-2 py-0.5 font-mono text-xs font-bold text-ink"
+              className="rounded-full border-[1.5px] border-ink bg-lavender/40 px-2 py-0.5 font-mono text-xs font-bold text-ink"
             >
               {latest.operationType}
             </span>
           </div>
 
-          <dl>
+          <dl className="flex flex-col">
             <Metric label="Execution time" value={formatMillis(latest.executionTimeMs)} testId="metric-time" />
             <Metric label="Memory" value={formatKilobytes(latest.memoryBytes)} testId="metric-memory" />
             <Metric label="Nodes visited" value={formatCount(latest.nodesVisited)} testId="metric-nodes" />
@@ -142,8 +142,8 @@ export function AlgorithmEvidencePanel() {
           </div>
 
           {history.length > 0 && (
-            <div className="mt-3 border-t-2 border-dashed border-ink/20 pt-2">
-              <p className="section-label mb-1 flex items-center justify-between text-xs">
+            <div className="mt-3 border-t border-dashed border-ink/30 pt-2">
+              <p className="mb-1 flex items-center justify-between text-sm text-muted">
                 <span>Run history</span>
                 <span data-testid="history-count">{history.length} {history.length === 1 ? 'run' : 'runs'}</span>
               </p>
@@ -152,14 +152,14 @@ export function AlgorithmEvidencePanel() {
                 {rows.map((run, index) => (
                   <li
                     key={history.length - index}
-                    className="flex items-center justify-between gap-2 rounded-md px-2 py-1 odd:bg-blush-50"
+                    className="flex items-center justify-between gap-2 rounded-md bg-pale-blush px-2 py-1"
                   >
                     <span className="font-mono text-ink">{run.operationType}</span>
-                    <span className="text-ink-soft">
+                    <span className="text-muted">
                       {run.strategyUsed === 'NAIVE_ORACLE' ? 'Naive' : 'Optimized'}
                     </span>
                     <span className="font-mono tabular-nums text-ink">{formatMillis(run.executionTimeMs)}</span>
-                    <span className="font-mono tabular-nums text-ink-soft">{formatCount(run.nodesVisited)} nodes</span>
+                    <span className="font-mono tabular-nums text-muted">{formatCount(run.nodesVisited)} nodes</span>
                   </li>
                 ))}
               </ol>
