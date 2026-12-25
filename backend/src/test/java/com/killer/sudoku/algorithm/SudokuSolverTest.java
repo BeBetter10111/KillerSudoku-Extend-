@@ -29,6 +29,11 @@ abstract class SudokuSolverTest {
 
     abstract SolverStrategyType expectedStrategy();
 
+    /** Fewest assignments the solver needs for {@link #PUZZLE}: one per empty cell unless it propagates. */
+    int minimumNodesForClassicPuzzle() {
+        return 51;
+    }
+
     private final SudokuSolver solver = createSolver();
 
     @Test
@@ -123,7 +128,7 @@ abstract class SudokuSolverTest {
         AlgorithmMetrics metrics = solver.solve(parse(PUZZLE), List.of()).metrics();
         assertEquals(expectedStrategy(), metrics.strategyUsed());
         assertEquals(AlgorithmMetrics.SOLVE, metrics.operationType());
-        assertTrue(metrics.nodesVisited() >= 51);
+        assertTrue(metrics.nodesVisited() >= minimumNodesForClassicPuzzle());
         assertTrue(metrics.executionTimeMs() >= 0);
         assertTrue(metrics.memoryBytes() >= 0);
         assertEquals(0, metrics.unionFindOps());

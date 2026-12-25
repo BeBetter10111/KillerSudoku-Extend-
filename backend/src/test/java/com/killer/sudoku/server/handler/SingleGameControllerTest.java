@@ -21,6 +21,12 @@ class SingleGameControllerTest {
     }
 
     @Test
+    void doesNotRunGamesOnTheComparisonOnlySolver() {
+        assertEquals(SolverStrategyType.OPTIMIZED_MRV_PRUNING,
+                SingleGameController.resolveStrategy(SolverStrategyType.AC3_MAC, false));
+    }
+
+    @Test
     void forcesTheCanonicalStrategyForDailySeeds() {
         assertEquals(SolverStrategyType.OPTIMIZED_MRV_PRUNING,
                 SingleGameController.resolveStrategy(SolverStrategyType.NAIVE_ORACLE, true));

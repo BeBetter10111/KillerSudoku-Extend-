@@ -5,6 +5,12 @@ import com.killer.sudoku.model.Difficulty;
 /** Medium needs 3 Easy plays, Hard needs 5 Medium plays. */
 public final class LevelProgression {
 
+    /**
+     * Switch for level locking; false makes every level playable. Must match the frontend's
+     * LEVEL_LOCK_ENABLED (utils/progression.ts).
+     */
+    public static final boolean LOCK_ENABLED = true;
+
     private LevelProgression() {
     }
 
@@ -25,6 +31,7 @@ public final class LevelProgression {
     }
 
     public static boolean isUnlocked(Difficulty difficulty, int playsOfPreviousLevel) {
-        return previous(difficulty) == null || playsOfPreviousLevel >= requiredPlays(difficulty);
+        return !LOCK_ENABLED || previous(difficulty) == null
+                || playsOfPreviousLevel >= requiredPlays(difficulty);
     }
 }

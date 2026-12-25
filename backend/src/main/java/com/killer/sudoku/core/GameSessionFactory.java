@@ -2,9 +2,11 @@ package com.killer.sudoku.core;
 
 import com.killer.sudoku.algorithm.GeneratedPuzzle;
 import com.killer.sudoku.algorithm.PuzzleGenerator;
+import com.killer.sudoku.algorithm.SolverFactory;
 import com.killer.sudoku.config.DifficultyConfig;
 import com.killer.sudoku.config.GameBalanceConfig;
 import com.killer.sudoku.algorithm.BacktrackingCageGenerator;
+import com.killer.sudoku.model.AlgorithmMetrics;
 import com.killer.sudoku.model.Board;
 import com.killer.sudoku.model.Cage;
 import com.killer.sudoku.model.Cell;
@@ -39,14 +41,22 @@ public final class GameSessionFactory {
             String seed,
             String playerName) {
         GeneratedPuzzle puzzle = puzzleGenerator.generateWithMetrics(difficulty, seed, solverStrategy);
-        Board board = difficulty == Difficulty.HARD ? hardBoard(puzzle.board(), seed) : puzzle.board();
+        Board board = puzzle.board();
+        AlgorithmMetrics metrics = puzzle.metrics();
+        if (difficulty == Difficulty.HARD) {
+            board = hardBoard(board, seed);
+            // The generator verified the puzzle with its givens; this is a different one, so verify it again.
+            metrics = metrics.withOracleVerified(SolverFactory.boundedOracle()
+                    .hasUniqueSolution(new int[Board.SIZE][Board.SIZE], board.getCages()));
+        }
         PlayerHealth health = new PlayerHealth(GameBalanceConfig.startingHp(mode, difficulty));
         Random modifierRng = new Random(("modifiers:" + seed).hashCode());
         List<GameModifier> modifiers = difficultyConfig.createModifiers(mode, difficulty, modifierRng, solverStrategy);
         return new GameSession(sessionId, mode, difficulty, solverStrategy, seed, playerName, board, health,
-                new TimerService(), modifiers, puzzle.metrics());
+                new TimerService(), modifiers, metrics);
     }
 
+    /** Hard has no given numbers; extra single-cell cages keep its solution unique. */
     private static Board hardBoard(Board board, String seed) {
         Cell[][] cells = new Cell[Board.SIZE][Board.SIZE];
         int[][] solution = new int[Board.SIZE][Board.SIZE];
@@ -56,8 +66,9 @@ public final class GameSessionFactory {
                 cells[row][col] = new Cell(row, col, solution[row][col], false);
             }
         }
-        List<Cage> cages = BacktrackingCageGenerator.withSingleCellCages(
-                board.getCages(), solution, new Random(("singles:" + seed).hashCode()));
+        Random rng = new Random(("singles:" + seed).hashCode());
+        List<Cage> cages = BacktrackingCageGenerator.withSingleCellCages(board.getCages(), solution, rng);
+        cages = BacktrackingCageGenerator.ensureUnique(cages, solution, new int[Board.SIZE][Board.SIZE], rng);
         return new Board(cells, cages);
     }
 }

@@ -9,6 +9,7 @@ import com.killer.sudoku.model.Position;
 import com.killer.sudoku.model.SolverStrategyType;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -26,6 +27,8 @@ public final class BacktrackingCageGenerator {
     private static final int MIN_KNOWN_CELLS_FOR_RESHAPE = 10;
     private static final int MIN_SINGLE_CELL_CAGES = 3;
     private static final int MAX_SINGLE_CELL_CAGES = 5;
+    /** Counted in nodes, never in time, so a seed always yields the same cages (replays and saved games rely on it). */
+    private static final long UNIQUENESS_NODE_BUDGET = 300_000;
     private static final Difficulty RESHAPE_DIFFICULTY = Difficulty.MEDIUM;
 
     private static final int[][] DIRECTIONS = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
@@ -119,7 +122,7 @@ public final class BacktrackingCageGenerator {
         for (int i = 0; i < groups.size(); i++) {
             order.add(i);
         }
-        java.util.Collections.shuffle(order, rng);
+        Collections.shuffle(order, rng);
         List<Position> singles = new ArrayList<>();
         for (int index : order) {
             List<Position> group = groups.get(index);
@@ -151,7 +154,115 @@ public final class BacktrackingCageGenerator {
         return result;
     }
 
+    /**
+     * Splits ambiguous cells into single-cell cages until {@code solution} is the only one consistent with the
+     * {@code known} cells ({@code 0} = unknown). A layout that is already unique is returned unchanged.
+     */
+    public static List<Cage> ensureUnique(List<Cage> cages, int[][] solution, int[][] known, Random rng) {
+        return ensureUnique(cages, solution, known, rng, UNIQUENESS_NODE_BUDGET);
+    }
+
+    static List<Cage> ensureUnique(List<Cage> cages, int[][] solution, int[][] known, Random rng, long nodeBudget) {
+        SudokuSolver solver = new OptimizedBacktrackingSolver(nodeBudget);
+        List<Cage> current = cages;
+        while (true) {
+            SudokuSolver.SolveResult other = solver.findAlternativeSolution(known, current, solution);
+            List<Position> candidates;
+            if (other.solved()) {
+                candidates = differingCells(other.solution(), solution);
+            } else if (other.metrics().nodesVisited() > nodeBudget) {
+                // The search gave up, which proves nothing: pin a cell to make the next search easier.
+                candidates = unknownCellsOfLargestCage(current, known);
+                if (candidates.isEmpty()) {
+                    return current;
+                }
+            } else {
+                return current;
+            }
+            current = splitOneCell(current, candidates, solution, rng);
+        }
+    }
+
+    private static List<Position> differingCells(int[][] a, int[][] b) {
+        List<Position> cells = new ArrayList<>();
+        for (int row = 0; row < SIZE; row++) {
+            for (int col = 0; col < SIZE; col++) {
+                if (a[row][col] != b[row][col]) {
+                    cells.add(new Position(row, col));
+                }
+            }
+        }
+        return cells;
+    }
+
+    /** Unknown cells of the multi-cell cage that has the most of them; empty when every unknown cell is on its own. */
+    private static List<Position> unknownCellsOfLargestCage(List<Cage> cages, int[][] known) {
+        List<Position> largest = List.of();
+        for (Cage cage : cages) {
+            List<Position> unknown = cage.cells().stream()
+                    .filter(p -> known[p.row()][p.col()] == Cell.EMPTY)
+                    .toList();
+            if (cage.size() > 1 && unknown.size() > largest.size()) {
+                largest = unknown;
+            }
+        }
+        return largest;
+    }
+
+    /** Gives one candidate its own cage, preferring a cell whose removal keeps the rest of its cage in one piece. */
+    private static List<Cage> splitOneCell(List<Cage> cages, List<Position> candidates, int[][] solution, Random rng) {
+        List<Position> order = new ArrayList<>(candidates);
+        Collections.shuffle(order, rng);
+        Position chosen = order.stream()
+                .filter(p -> connectedParts(without(cageContaining(cages, p), p)).size() == 1)
+                .findFirst()
+                .orElse(order.get(0));
+        Cage target = cageContaining(cages, chosen);
+        List<List<Position>> groups = new ArrayList<>();
+        for (Cage cage : cages) {
+            if (cage == target) {
+                groups.addAll(connectedParts(without(cage, chosen)));
+            } else {
+                groups.add(cage.cells());
+            }
+        }
+        groups.add(List.of(chosen));
+        List<Cage> result = new ArrayList<>(groups.size());
+        for (List<Position> group : groups) {
+            int sum = group.stream().mapToInt(p -> solution[p.row()][p.col()]).sum();
+            result.add(new Cage(result.size(), group, sum));
+        }
+        return result;
+    }
+
+    private static Cage cageContaining(List<Cage> cages, Position position) {
+        return cages.stream()
+                .filter(cage -> cage.cells().contains(position))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Cell " + position + " is in no cage"));
+    }
+
+    private static List<Position> without(Cage cage, Position removed) {
+        return cage.cells().stream().filter(p -> !p.equals(removed)).toList();
+    }
+
+    private static List<List<Position>> connectedParts(List<Position> cells) {
+        List<List<Position>> parts = new ArrayList<>();
+        List<Position> left = new ArrayList<>(cells);
+        while (!left.isEmpty()) {
+            List<Position> part = connectedFrom(left);
+            parts.add(part);
+            left.removeAll(part);
+        }
+        return parts;
+    }
+
     private static boolean isConnected(List<Position> cells) {
+        return connectedFrom(cells).size() == cells.size();
+    }
+
+    /** The cells reachable from the first one through edge-adjacent cells of the list. */
+    private static List<Position> connectedFrom(List<Position> cells) {
         List<Position> seen = new ArrayList<>();
         seen.add(cells.get(0));
         for (int i = 0; i < seen.size(); i++) {
@@ -162,7 +273,7 @@ public final class BacktrackingCageGenerator {
                 }
             }
         }
-        return seen.size() == cells.size();
+        return seen;
     }
 
     private static OracleVerdict verifyWithOracle(SolverStrategyType strategy, int[][] known, List<Cage> cages) {

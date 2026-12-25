@@ -5,9 +5,12 @@ import com.killer.sudoku.algorithm.CageLayoutResult;
 import com.killer.sudoku.config.GameBalanceConfig;
 import com.killer.sudoku.model.AlgorithmMetrics;
 import com.killer.sudoku.model.Board;
+import com.killer.sudoku.model.Cage;
+import com.killer.sudoku.model.Cell;
 import com.killer.sudoku.model.Position;
 import com.killer.sudoku.model.SolverStrategyType;
 import com.killer.sudoku.core.GameSession;
+import java.util.List;
 import java.util.Optional;
 import java.util.Random;
 import org.slf4j.Logger;
@@ -43,13 +46,17 @@ public final class CageReshapeModifier implements GameModifier {
 
     private static CageLayoutResult withSingleCells(CageLayoutResult result, Board board, Random rng) {
         int[][] solution = new int[Board.SIZE][Board.SIZE];
+        int[][] known = new int[Board.SIZE][Board.SIZE];
         for (int row = 0; row < Board.SIZE; row++) {
             for (int col = 0; col < Board.SIZE; col++) {
-                solution[row][col] = board.getCell(row, col).getSolutionValue();
+                Cell cell = board.getCell(row, col);
+                solution[row][col] = cell.getSolutionValue();
+                known[row][col] = cell.isSolved() ? cell.getSolutionValue() : Cell.EMPTY;
             }
         }
+        List<Cage> cages = BacktrackingCageGenerator.withSingleCellCages(result.cages(), solution, rng);
         return new CageLayoutResult(
-                BacktrackingCageGenerator.withSingleCellCages(result.cages(), solution, rng), result.metrics());
+                BacktrackingCageGenerator.ensureUnique(cages, solution, known, rng), result.metrics());
     }
 
     CageReshapeModifier(GameBalanceConfig config, Reshaper reshaper, SolverStrategyType strategy, Random rng) {

@@ -309,7 +309,7 @@ public class SingleGameController {
     }
 
     static SolverStrategyType resolveStrategy(SolverStrategyType requested, boolean dailySeed) {
-        if (dailySeed || requested == null) {
+        if (dailySeed || requested == null || requested == SolverStrategyType.AC3_MAC) {
             return SolverStrategyType.OPTIMIZED_MRV_PRUNING;
         }
         return requested;

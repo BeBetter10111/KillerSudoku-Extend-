@@ -6,9 +6,16 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.killer.sudoku.model.SolverStrategyType;
 import com.killer.sudoku.model.AlgorithmMetrics;
+import com.killer.sudoku.algorithm.SolverFactory;
+import com.killer.sudoku.algorithm.SudokuSolver;
+import com.killer.sudoku.model.Board;
+import com.killer.sudoku.model.Cage;
 import com.killer.sudoku.model.Difficulty;
 import com.killer.sudoku.model.GameMode;
+import com.killer.sudoku.model.Position;
 import com.killer.sudoku.support.TestSessions;
+import java.util.HashSet;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class GameSessionFactoryTest {
@@ -71,5 +78,27 @@ class GameSessionFactoryTest {
                 factory.create("d", GameMode.CLASSIC, Difficulty.HARD, SolverStrategyType.OPTIMIZED_MRV_PRUNING, "det", null);
         assertEquals(SolverStrategyType.OPTIMIZED_MRV_PRUNING, legacy.getSolverStrategy());
         assertEquals(explicit.getBoard().getCages(), legacy.getBoard().getCages());
+    }
+
+    @Test
+    void hardBoardsHaveNoGivensAndExactlyOneSolution() {
+        SudokuSolver solver = SolverFactory.forStrategy(SolverStrategyType.OPTIMIZED_MRV_PRUNING);
+        for (int i = 0; i < 15; i++) {
+            String seed = "unique-hard-" + i;
+            Board board = factory.create("hard-" + i, GameMode.CLASSIC, Difficulty.HARD, seed, null).getBoard();
+
+            assertEquals(81, board.getEmptyCellsCount());
+            Set<Position> covered = new HashSet<>();
+            for (Cage cage : board.getCages()) {
+                int sum = 0;
+                for (Position position : cage.cells()) {
+                    assertTrue(covered.add(position));
+                    sum += board.getCell(position).getSolutionValue();
+                }
+                assertEquals(sum, cage.targetSum());
+            }
+            assertEquals(81, covered.size());
+            assertTrue(solver.hasUniqueSolution(new int[9][9], board.getCages()), seed);
+        }
     }
 }

@@ -1,8 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { emptyProgress, isUnlocked, lockReason } from './progression';
+import { LEVEL_LOCK_ENABLED, emptyProgress, isUnlocked, lockReason } from './progression';
 
 describe('progression', () => {
-  it('only Easy is unlocked at the start', () => {
+  it.skipIf(LEVEL_LOCK_ENABLED)('every level is open while locking is off', () => {
+    const p = emptyProgress();
+    for (const mode of ['CLASSIC', 'BOT_CHALLENGE'] as const) {
+      for (const difficulty of ['EASY', 'MEDIUM', 'HARD'] as const) {
+        expect(isUnlocked(p, mode, difficulty)).toBe(true);
+        expect(lockReason(p, mode, difficulty)).toBeNull();
+      }
+    }
+  });
+
+  it.runIf(LEVEL_LOCK_ENABLED)('only Easy is unlocked at the start', () => {
     const p = emptyProgress();
     expect(isUnlocked(p, 'CLASSIC', 'EASY')).toBe(true);
     expect(isUnlocked(p, 'CLASSIC', 'MEDIUM')).toBe(false);
@@ -10,7 +20,7 @@ describe('progression', () => {
     expect(lockReason(p, 'CLASSIC', 'MEDIUM')).toBe('Play Easy 0/3 times to unlock');
   });
 
-  it('unlocks Medium after 3 Easy plays and Hard after 5 Medium plays, per mode', () => {
+  it.runIf(LEVEL_LOCK_ENABLED)('unlocks Medium after 3 Easy plays and Hard after 5 Medium plays, per mode', () => {
     const p = emptyProgress();
     p.CLASSIC.EASY = 3;
     p.CLASSIC.MEDIUM = 4;

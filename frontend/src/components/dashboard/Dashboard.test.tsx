@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fetchDailySeed, fetchLeaderboard } from '../../services/apiClient';
 import type { LeaderboardEntry, Progress } from '../../types/game';
+import { LEVEL_LOCK_ENABLED } from '../../utils/progression';
 import { Dashboard, modifierBadges } from './Dashboard';
 
 vi.mock('../../services/apiClient', () => ({
@@ -121,7 +122,18 @@ describe('Dashboard', () => {
     expect(screen.getByText('Cannot reach the game server')).toBeTruthy();
   });
 
-  it('locks Medium and Hard until the previous level has been played enough', () => {
+  it.skipIf(LEVEL_LOCK_ENABLED)('lets a new player start any level while locking is off', () => {
+    const onStart = vi.fn();
+    render(<Dashboard onStart={onStart} isStarting={false} errorMessage={null} />);
+    expect(screen.queryByTestId('lock-MEDIUM')).toBeNull();
+    expect(screen.queryByTestId('lock-HARD')).toBeNull();
+
+    fireEvent.click(radio(/^Hard/));
+    fireEvent.click(screen.getByRole('button', { name: /Start game/ }));
+    expect(onStart).toHaveBeenCalledWith({ mode: 'CLASSIC', difficulty: 'HARD', solverStrategy: 'OPTIMIZED_MRV_PRUNING' });
+  });
+
+  it.runIf(LEVEL_LOCK_ENABLED)('locks Medium and Hard until the previous level has been played enough', () => {
     const onStart = vi.fn();
     render(<Dashboard onStart={onStart} isStarting={false} errorMessage={null} />);
     expect(radio(/^Easy/).getAttribute('aria-checked')).toBe('true');
@@ -134,7 +146,7 @@ describe('Dashboard', () => {
     expect(onStart).toHaveBeenCalledWith({ mode: 'CLASSIC', difficulty: 'EASY', solverStrategy: 'OPTIMIZED_MRV_PRUNING' });
   });
 
-  it('unlocks Medium after 3 Easy plays but keeps Hard locked until 5 Medium plays', () => {
+  it.runIf(LEVEL_LOCK_ENABLED)('unlocks Medium after 3 Easy plays but keeps Hard locked until 5 Medium plays', () => {
     const progress: Progress = {
       CLASSIC: { EASY: 3, MEDIUM: 4, HARD: 0 },
       BOT_CHALLENGE: { EASY: 0, MEDIUM: 0, HARD: 0 },
@@ -146,7 +158,7 @@ describe('Dashboard', () => {
     expect(radio(/^Medium/).getAttribute('aria-checked')).toBe('true');
   });
 
-  it('tracks progression separately for each mode', () => {
+  it.runIf(LEVEL_LOCK_ENABLED)('tracks progression separately for each mode', () => {
     const progress: Progress = {
       CLASSIC: { EASY: 3, MEDIUM: 0, HARD: 0 },
       BOT_CHALLENGE: { EASY: 0, MEDIUM: 0, HARD: 0 },
