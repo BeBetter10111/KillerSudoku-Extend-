@@ -8,10 +8,13 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.killer.sudoku.algorithm.BacktrackingCageGenerator;
+import com.killer.sudoku.algorithm.SolverFactory;
 import com.killer.sudoku.config.GameBalanceConfig;
 import com.killer.sudoku.model.AlgorithmMetrics;
 import com.killer.sudoku.model.SolverStrategyType;
+import com.killer.sudoku.model.Board;
 import com.killer.sudoku.model.Cage;
+import com.killer.sudoku.model.Cell;
 import com.killer.sudoku.model.Difficulty;
 import java.util.List;
 import java.util.Random;
@@ -76,6 +79,28 @@ class CageReshapeModifierTest {
         @SuppressWarnings("unchecked")
         List<Cage> published = (List<Cage>) session.recorder.last("RESHAPED").data();
         assertIterableEquals(published, session.getBoard().getCages());
+    }
+
+    @Test
+    void reshapeWithFewKnownCellsStillLeavesOneSolution() {
+        for (int seed = 0; seed < 5; seed++) {
+            Board generated = session().getBoard();
+            Cell[][] cells = new Cell[Board.SIZE][Board.SIZE];
+            for (int row = 0; row < Board.SIZE; row++) {
+                for (int col = 0; col < Board.SIZE; col++) {
+                    cells[row][col] = new Cell(row, col, generated.getCell(row, col).getSolutionValue(), row == 0 && col < 4);
+                }
+            }
+            RecordingSession session =
+                    RecordingSession.withBoard(new Board(cells, generated.getCages()), balance.maxHp());
+            CageReshapeModifier modifier = newModifier(seed);
+            modifier.onInit(session);
+            modifier.onTick(session, 300_000);
+
+            assertTrue(session.types().contains("RESHAPED"));
+            assertTrue(SolverFactory.forStrategy(SolverStrategyType.OPTIMIZED_MRV_PRUNING)
+                    .hasUniqueSolution(values(session), session.getBoard().getCages()), "seed " + seed);
+        }
     }
 
     @Test

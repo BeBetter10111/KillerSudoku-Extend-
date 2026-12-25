@@ -17,7 +17,7 @@ timers; a React client talks to it over WebSocket.
 
 - A wrong number turns the cell red, costs a life (Classic) or HP (Bot Challenge) and adds 5 s to your time.
 - The bot sits on an empty cell with a countdown; solve its cell before it runs out or lose HP.
-- `HARD` starts with no given numbers. In Bot Challenge Hard the cages regroup every 5 minutes.
+- `HARD` starts with no given numbers but always has exactly one solution. In Bot Challenge Hard the cages regroup every 5 minutes.
 - **Daily Seed:** everyone gets the same puzzle that day; wins are replay-validated before reaching the leaderboard.
 
 ## Accounts

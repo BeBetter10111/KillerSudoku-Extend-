@@ -28,6 +28,10 @@ final class RecordingSession extends GameSession {
         return new RecordingSession(generator.generate(difficulty, seed), new PlayerHealth(maxHp));
     }
 
+    static RecordingSession withBoard(Board board, int maxHp) {
+        return new RecordingSession(board, new PlayerHealth(maxHp));
+    }
+
     List<String> types() {
         return recorder.types();
     }

@@ -95,6 +95,37 @@ class BacktrackingCageGeneratorTest {
         assertEquals(81, result.stream().mapToInt(Cage::size).sum());
     }
 
+    @Test
+    void ensureUniqueRepairsAmbiguousLayoutsEvenWithATinyBudget() {
+        int[][] empty = new int[9][9];
+        int ambiguous = 0;
+        for (int seed = 0; seed < 5; seed++) {
+            int[][] solution = solver.solve(empty, List.of(), new Random(seed)).solution();
+            List<Cage> cages = generator.generateCages(solution, Difficulty.HARD, new Random(seed));
+            SudokuSolver bounded = new OptimizedBacktrackingSolver(300_000);
+            ambiguous += bounded.countSolutions(empty, cages, 2).solutionsFound() == 2 ? 1 : 0;
+
+            for (long budget : new long[] {1, 500, 300_000}) {
+                List<Cage> repaired =
+                        BacktrackingCageGenerator.ensureUnique(cages, solution, empty, new Random(seed), budget);
+                assertValidPartition(solution, repaired, 1);
+                assertTrue(solver.hasUniqueSolution(empty, repaired), "seed " + seed + ", budget " + budget);
+            }
+        }
+        assertTrue(ambiguous > 0, "no ambiguous layout was exercised");
+    }
+
+    @Test
+    void ensureUniqueKeepsALayoutThatIsAlreadyUnique() {
+        int[][] empty = new int[9][9];
+        int[][] solution = SudokuSolverTest.parse(SOLUTION);
+        List<Cage> cages = generator.generateCages(solution, Difficulty.EASY, new Random(1));
+        List<Cage> unique = BacktrackingCageGenerator.ensureUnique(cages, solution, empty, new Random(1));
+
+        assertEquals(unique, BacktrackingCageGenerator.ensureUnique(unique, solution, empty, new Random(2)));
+        assertEquals(cages, BacktrackingCageGenerator.ensureUnique(cages, solution, solution, new Random(2)));
+    }
+
     private static int[][] currentValues(Board board) {
         int[][] values = new int[9][9];
         for (int row = 0; row < 9; row++) {
@@ -106,9 +137,13 @@ class BacktrackingCageGeneratorTest {
     }
 
     static void assertValidPartition(int[][] solution, List<Cage> cages) {
+        assertValidPartition(solution, cages, 2);
+    }
+
+    private static void assertValidPartition(int[][] solution, List<Cage> cages, int minSize) {
         Set<Position> covered = new HashSet<>();
         for (Cage cage : cages) {
-            assertTrue(cage.size() >= 2 && cage.size() <= 5, "cage size " + cage.size());
+            assertTrue(cage.size() >= minSize && cage.size() <= 5, "cage size " + cage.size());
             Set<Integer> digits = new HashSet<>();
             int sum = 0;
             for (Position position : cage.cells()) {
