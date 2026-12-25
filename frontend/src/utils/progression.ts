@@ -1,5 +1,11 @@
 import type { Difficulty, GameMode, Progress } from '../types/game';
 
+/**
+ * Level locking is temporarily off: every level is playable. To restore it, set this and the server's
+ * LevelProgression.LOCK_ENABLED to true together.
+ */
+export const LEVEL_LOCK_ENABLED: boolean = false;
+
 /** Plays of the previous level required before a level unlocks (mirrors the server rule). */
 export const REQUIRED_PLAYS: Readonly<Record<Difficulty, number>> = {
   EASY: 0,
@@ -21,6 +27,9 @@ export function emptyProgress(): Progress {
 }
 
 export function isUnlocked(progress: Progress, mode: GameMode, difficulty: Difficulty): boolean {
+  if (!LEVEL_LOCK_ENABLED) {
+    return true;
+  }
   const previous = PREVIOUS_LEVEL[difficulty];
   return previous === null || (progress[mode]?.[previous] ?? 0) >= REQUIRED_PLAYS[difficulty];
 }

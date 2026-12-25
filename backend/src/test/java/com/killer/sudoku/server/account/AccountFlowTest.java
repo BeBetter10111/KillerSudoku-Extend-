@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.killer.sudoku.core.GameSession;
 import com.killer.sudoku.core.GameSessionFactory;
@@ -47,7 +49,29 @@ class AccountFlowTest {
     }
 
     @Test
+    void everyLevelIsOpenWhileLockingIsOff() {
+        assumeFalse(LevelProgression.LOCK_ENABLED);
+        Long id = accounts.signUp(unique(), "secret1").userId();
+        for (GameMode mode : GameMode.values()) {
+            for (Difficulty difficulty : Difficulty.values()) {
+                assertTrue(progress.isUnlocked(id, mode, difficulty));
+            }
+        }
+    }
+
+    @Test
+    void playsAreCountedPerModeAndLevel() {
+        Long id = accounts.signUp(unique(), "secret1").userId();
+        for (int i = 0; i < 3; i++) {
+            progress.recordPlay(id, GameMode.CLASSIC, Difficulty.EASY);
+        }
+        assertEquals(3, progress.counts(id).get(GameMode.CLASSIC).get(Difficulty.EASY));
+        assertEquals(0, progress.counts(id).get(GameMode.BOT_CHALLENGE).get(Difficulty.EASY));
+    }
+
+    @Test
     void levelsUnlockAfterEnoughPlaysPerMode() {
+        assumeTrue(LevelProgression.LOCK_ENABLED);
         Long id = accounts.signUp(unique(), "secret1").userId();
         assertTrue(progress.isUnlocked(id, GameMode.CLASSIC, Difficulty.EASY));
         assertFalse(progress.isUnlocked(id, GameMode.CLASSIC, Difficulty.MEDIUM));
@@ -61,7 +85,6 @@ class AccountFlowTest {
             progress.recordPlay(id, GameMode.CLASSIC, Difficulty.MEDIUM);
         }
         assertTrue(progress.isUnlocked(id, GameMode.CLASSIC, Difficulty.HARD));
-        assertEquals(3, progress.counts(id).get(GameMode.CLASSIC).get(Difficulty.EASY));
     }
 
     @Test
