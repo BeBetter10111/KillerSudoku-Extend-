@@ -1,10 +1,10 @@
 import type { Difficulty, GameMode, Progress } from '../types/game';
 
 /**
- * Level locking is temporarily off: every level is playable. To restore it, set this and the server's
- * LevelProgression.LOCK_ENABLED to true together.
+ * Switch for level locking; false makes every level playable. Must match the server's
+ * LevelProgression.LOCK_ENABLED.
  */
-export const LEVEL_LOCK_ENABLED: boolean = false;
+export const LEVEL_LOCK_ENABLED: boolean = true;
 
 /** Plays of the previous level required before a level unlocks (mirrors the server rule). */
 export const REQUIRED_PLAYS: Readonly<Record<Difficulty, number>> = {

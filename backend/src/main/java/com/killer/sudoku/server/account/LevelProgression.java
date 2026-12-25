@@ -6,10 +6,10 @@ import com.killer.sudoku.model.Difficulty;
 public final class LevelProgression {
 
     /**
-     * Level locking is temporarily off: every level is playable. To restore it, set this and the frontend's
-     * LEVEL_LOCK_ENABLED (utils/progression.ts) to true together.
+     * Switch for level locking; false makes every level playable. Must match the frontend's
+     * LEVEL_LOCK_ENABLED (utils/progression.ts).
      */
-    public static final boolean LOCK_ENABLED = false;
+    public static final boolean LOCK_ENABLED = true;
 
     private LevelProgression() {
     }

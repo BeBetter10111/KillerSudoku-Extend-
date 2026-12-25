@@ -22,11 +22,8 @@ timers; a React client talks to it over WebSocket.
 
 ## Accounts
 
-Sign up / log in to track progress. One unfinished game is autosaved and can be continued from the dashboard.
-
-All levels are currently open. Level locking (Medium after 3 Easy games, Hard after 5 Medium games) is temporarily
-off; to restore it, set both `LOCK_ENABLED` in `LevelProgression.java` and `LEVEL_LOCK_ENABLED` in
-`frontend/src/utils/progression.ts` to `true`.
+Sign up / log in to track progress. Medium unlocks after 3 Easy games, Hard after 5 Medium games. One unfinished
+game is autosaved and can be continued from the dashboard.
 
 ## Run it
 
