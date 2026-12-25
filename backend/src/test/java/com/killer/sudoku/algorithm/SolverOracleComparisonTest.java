@@ -17,6 +17,7 @@ class SolverOracleComparisonTest {
 
     private final SudokuSolver naive = SolverFactory.forStrategy(SolverStrategyType.NAIVE_ORACLE);
     private final SudokuSolver optimized = SolverFactory.forStrategy(SolverStrategyType.OPTIMIZED_MRV_PRUNING);
+    private final SudokuSolver ac3 = SolverFactory.forStrategy(SolverStrategyType.AC3_MAC);
     private final PuzzleGenerator generator = new PuzzleGenerator(new BacktrackingCageGenerator());
 
     @Test
@@ -34,11 +35,13 @@ class SolverOracleComparisonTest {
                 assertTrue(expected.solved());
                 assertTrue(actual.solved());
                 assertArrayEquals(expected.solution(), actual.solution());
+                assertArrayEquals(expected.solution(), ac3.solve(givens, board.getCages()).solution());
 
                 SudokuSolver.CountResult oracleCount = naive.countSolutions(givens, board.getCages(), 2);
                 SudokuSolver.CountResult optimizedCount = optimized.countSolutions(givens, board.getCages(), 2);
                 assertEquals(oracleCount.solutionsFound(), optimizedCount.solutionsFound());
                 assertTrue(oracleCount.unique());
+                assertTrue(ac3.hasUniqueSolution(givens, board.getCages()));
 
                 naiveNodes += oracleCount.metrics().nodesVisited();
                 optimizedNodes += optimizedCount.metrics().nodesVisited();
@@ -69,12 +72,14 @@ class SolverOracleComparisonTest {
         SudokuSolver.CountResult a = naive.countSolutions(sparse, board.getCages(), 3);
         SudokuSolver.CountResult b = optimized.countSolutions(sparse, board.getCages(), 3);
         assertEquals(a.solutionsFound(), b.solutionsFound());
+        assertEquals(a.solutionsFound(), ac3.countSolutions(sparse, board.getCages(), 3).solutionsFound());
 
         int[][] infeasible = givensOf(board);
         int[] target = firstGiven(infeasible);
         infeasible[target[0]][target[1]] = infeasible[target[0]][target[1]] % 9 + 1;
         assertEquals(0, naive.countSolutions(infeasible, board.getCages(), 2).solutionsFound());
         assertEquals(0, optimized.countSolutions(infeasible, board.getCages(), 2).solutionsFound());
+        assertEquals(0, ac3.countSolutions(infeasible, board.getCages(), 2).solutionsFound());
     }
 
     private static int[] firstGiven(int[][] grid) {

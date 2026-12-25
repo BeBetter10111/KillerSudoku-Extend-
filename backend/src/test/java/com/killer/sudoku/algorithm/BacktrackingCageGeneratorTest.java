@@ -226,7 +226,8 @@ class BacktrackingCageGeneratorTest {
             assertEquals(AlgorithmMetrics.CAGE_RESHAPE, metrics.operationType());
             assertTrue(metrics.oracleVerified());
             assertTrue(metrics.unionFindOps() > 0);
-            assertTrue(metrics.nodesVisited() > 0);
+            // AC-3 can prove uniqueness by propagation alone, without trying a single value.
+            assertTrue(metrics.nodesVisited() > 0 || strategy == SolverStrategyType.AC3_MAC);
             assertTrue(metrics.executionTimeMs() > 0);
         }
     }

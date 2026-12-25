@@ -8,6 +8,7 @@ public final class SolverFactory {
 
     private static final SudokuSolver NAIVE = new NaiveBacktrackingSolver();
     private static final SudokuSolver OPTIMIZED = new OptimizedBacktrackingSolver();
+    private static final SudokuSolver AC3 = new Ac3BacktrackingSolver();
     private static final SudokuSolver BOUNDED_ORACLE = new NaiveBacktrackingSolver(ORACLE_NODE_BUDGET);
 
     private SolverFactory() {
@@ -17,6 +18,7 @@ public final class SolverFactory {
         return switch (type) {
             case NAIVE_ORACLE -> NAIVE;
             case OPTIMIZED_MRV_PRUNING -> OPTIMIZED;
+            case AC3_MAC -> AC3;
         };
     }
 
